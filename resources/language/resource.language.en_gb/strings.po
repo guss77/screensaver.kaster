@@ -103,3 +103,11 @@ msgstr ""
 msgctxt "#32021"
 msgid "Show black background"
 msgstr ""
+
+msgctxt "#32022"
+msgid "Additional online image lists"
+msgstr ""
+
+msgctxt "#32023"
+msgid "Reset additional image lists to default"
+msgstr ""

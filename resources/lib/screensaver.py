@@ -12,6 +12,7 @@ import os
 import json
 import time
 import requests
+import re
 import xbmcgui
 import xbmcaddon
 import xbmcvfs
@@ -23,9 +24,10 @@ PATH = xbmcaddon.Addon().getAddonInfo("path")
 
 IMAGE_FILE = os.path.join(PATH, "resources", "images", "chromecast.json")
 
-# Additional URLs from periodic scraping of the Chromecast ambient home page
-ADDITIONAL_IMAGE_LIST_URL = ("https://raw.githubusercontent.com/guss77/"
-                             "chromecast-ambient-scapper/refs/heads/main/chromecast.json")
+# Setting holding additional online image lists (a Kodi list[string] of URLs);
+# entries whose URL is not already present get merged into the list loaded
+# from disk. The user can add any number of URLs and remove the default one.
+ADDITIONAL_LISTS_SETTING = "additional-image-lists"
 
 # Stop probing google images after repeated network failures, so an unreachable
 # network cannot stall the slideshow once per picture.
@@ -233,26 +235,37 @@ class Kaster(xbmcgui.WindowXMLDialog):
         return
 
     def _merge_additional_images(self):
-        """Merge the additional image list into the list loaded from disk.
+        """Merge additional online image lists into the list loaded from disk.
 
-        ADDITIONAL_IMAGE_LIST_URL should return JSON compatible with our local
-        image list file.
+        The URLs come from the `additional-image-lists` setting (as many as
+        the user wants; the known-good default can be removed). Each list
+        URL that returns a valid JSON array has its entries with a "url"
+        that is not already in the list appended to it. Any load error
+        leaves the list unchanged.
         """
-        try:
-            response = requests.get(ADDITIONAL_IMAGE_LIST_URL, timeout=10)
-            if response.status_code != 200:
-                return
-            entries = response.json()
-        except Exception:
-            return
-        if not isinstance(entries, list):
-            return
         existing = {e.get("url") for e in self.images if isinstance(e, dict)}
-        for entry in entries:
-            if (isinstance(entry, dict) and entry.get("url")
-                    and entry["url"] not in existing):
-                self.images.append(entry)
-                existing.add(entry["url"])
+        for url in self._additional_image_list_urls():
+            try:
+                response = requests.get(url, timeout=10)
+                if response.status_code != 200:
+                    continue
+                entries = response.json()
+            except Exception:
+                continue
+            if not isinstance(entries, list):
+                continue
+            for entry in entries:
+                if (isinstance(entry, dict) and entry.get("url") and _is_http_url(entry.get("url"))
+                        and entry["url"] not in existing):
+                    self.images.append(entry)
+                    existing.add(entry["url"])
+
+    def _additional_image_list_urls(self):
+        """URLs of additional online image lists from settings."""
+        try:
+            return _parse_url_list(kodiutils.ADDON.getSetting(ADDITIONAL_LISTS_SETTING))
+        except Exception:
+            return []
 
     def set_property(self):
         # Kodi does not yet allow scripts to ship font definitions
@@ -286,3 +299,47 @@ class Kaster(xbmcgui.WindowXMLDialog):
             del self.exit_monitor
         # Finally call close so doModal returns
         self.close()
+
+
+def _parse_url_list(raw):
+    """Split a list-of-strings setting value into individual URLs.
+
+    Kodi `list[string]` returns its values `|`-joined (default delimiter);
+    a JSON array or a list of strings is also accepted. `,` inside URLs is
+    left alone, blank entries are dropped, duplicates removed.
+
+    Every string returned is verified to be an http:// or https:// URL with
+    a host, i.e. a URL that can be loaded with requests.get().
+    """
+    if raw is None:
+        return []
+    if isinstance(raw, (list, tuple)):
+        items = [str(v) for v in raw]
+    elif isinstance(raw, str):
+        raw = raw.strip()
+        if not raw:
+            return []
+        # support a JSON-encoded string list, just in case
+        if raw.startswith("["):
+            try:
+                data = json.loads(raw)
+                items = [str(v) for v in data] if isinstance(data, list) else []
+            except ValueError:
+                return []
+        else:
+            items = raw.split("|")
+    else:
+        return []
+    urls = []
+    seen = set()
+    for item in items:
+        item = item.strip().strip("'\"").strip()
+        if _is_http_url(item) and item not in seen:
+            seen.add(item)
+            urls.append(item)
+    return urls
+
+def _is_http_url(url):
+    if not isinstance(url, str):
+        return False 
+    return bool(re.fullmatch(r"https?://[^\s/]+(/.*)?", url, re.IGNORECASE))
