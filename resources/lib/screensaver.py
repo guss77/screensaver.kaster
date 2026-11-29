@@ -13,6 +13,7 @@ import json
 import time
 import requests
 import re
+from urllib.parse import urlsplit
 import xbmcgui
 import xbmcaddon
 import xbmcvfs
@@ -240,23 +241,38 @@ class Kaster(xbmcgui.WindowXMLDialog):
         The URLs come from the `additional-image-lists` setting (as many as
         the user wants; the known-good default can be removed). Each list
         URL that returns a valid JSON array has its entries with a "url"
-        that is not already in the list appended to it. Any load error
-        leaves the list unchanged.
+        that is not already in the list appended to it. A list that cannot
+        be correctly loaded is skipped, as well as any invalid or duplicate
+        list entries.
         """
         existing = {e.get("url") for e in self.images if isinstance(e, dict)}
         for url in self._additional_image_list_urls():
             try:
                 response = requests.get(url, timeout=10)
-                if response.status_code != 200:
-                    continue
+            except requests.exceptions.RequestException as error:
+                kodiutils.log("Failed to load additional image list %s (%s: %s)"
+                    % (url, type(error).__name__, error), xbmc.LOGWARNING)
+                continue
+            if response.status_code != 200:
+                kodiutils.log("Failed to load additional image list %s (bad response: %d %s)"
+                    % (url, response.status_code, response.reason), xbmc.LOGWARNING)
+                continue
+            try:
                 entries = response.json()
-            except Exception:
+            except ValueError:
+                kodiutils.log("Failed to load additional image list %s (invalid JSON)"
+                    % (url), xbmc.LOGWARNING)
                 continue
             if not isinstance(entries, list):
+                kodiutils.log("Failed to load additional image list %s (not a JSON array)"
+                    % (url), xbmc.LOGWARNING)
                 continue
             for entry in entries:
-                if (isinstance(entry, dict) and entry.get("url") and _is_http_url(entry.get("url"))
-                        and entry["url"] not in existing):
+                if not (isinstance(entry, dict) and entry.get("url") and _is_http_url(entry.get("url"))):
+                    kodiutils.log("Failed to load additional image from %s (missing or invalid URL: %s)"
+                        % (url, entry), xbmc.LOGDEBUG)
+                    continue
+                if entry["url"] not in existing:
                     self.images.append(entry)
                     existing.add(entry["url"])
 
@@ -304,42 +320,34 @@ class Kaster(xbmcgui.WindowXMLDialog):
 def _parse_url_list(raw):
     """Split a list-of-strings setting value into individual URLs.
 
-    Kodi `list[string]` returns its values `|`-joined (default delimiter);
-    a JSON array or a list of strings is also accepted. `,` inside URLs is
-    left alone, blank entries are dropped, duplicates removed.
-
-    Every string returned is verified to be an http:// or https:// URL with
-    a host, i.e. a URL that can be loaded with requests.get().
+    The resulting list would have schema-less URLs normalized to https://,
+    duplicates removed and obviously bad URLs stripped.
     """
     if raw is None:
         return []
-    if isinstance(raw, (list, tuple)):
-        items = [str(v) for v in raw]
+    if isinstance(raw, (list, tuple)): # shouldn't be a thing, but whatevs
+        items = [str(v).strip() for v in raw]
     elif isinstance(raw, str):
-        raw = raw.strip()
-        if not raw:
-            return []
-        # support a JSON-encoded string list, just in case
-        if raw.startswith("["):
-            try:
-                data = json.loads(raw)
-                items = [str(v) for v in data] if isinstance(data, list) else []
-            except ValueError:
-                return []
-        else:
-            items = raw.split("|")
+        items = [item for item in re.split(r'\s*\|\s*', raw.strip()) if item]
     else:
         return []
-    urls = []
-    seen = set()
-    for item in items:
-        item = item.strip().strip("'\"").strip()
-        if _is_http_url(item) and item not in seen:
-            seen.add(item)
-            urls.append(item)
-    return urls
+    return list(dict.fromkeys(
+        url
+        for item in items
+        if item
+        and _is_http_url(
+            # Add https:// to entries that don't already start with http(s)://
+            url := item if re.match(r"^https?://", item, re.IGNORECASE) else f"https://{item}"
+        )
+    ))
 
 def _is_http_url(url):
-    if not isinstance(url, str):
-        return False 
-    return bool(re.fullmatch(r"https?://[^\s/]+(/.*)?", url, re.IGNORECASE))
+    if not isinstance(url, str) or any(c.isspace() for c in url):
+        return False
+    try:
+        parsed = urlsplit(url)
+        parsed.port  # raises ValueError on a malformed or out-of-range port
+        host = parsed.hostname
+    except ValueError:
+        return False
+    return parsed.scheme.lower() in ("http", "https") and bool(host)

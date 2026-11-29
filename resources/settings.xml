@@ -37,8 +37,11 @@
                     <default>https://raw.githubusercontent.com/guss77/chromecast-ambient-scapper/refs/heads/main/chromecast.json</default>
                     <constraints>
                         <allowempty>true</allowempty>
+                        <allownewoption>true</allownewoption>
                     </constraints>
-                    <control type="list" format="string"/>
+                    <control type="list" format="string">
+                        <multiselect>true</multiselect>
+                    </control>
                 </setting>
                 <!-- Reset the additional online image lists back to the known-good default URL -->
                 <setting id="reset-additional-image-lists" type="action" label="32023">
