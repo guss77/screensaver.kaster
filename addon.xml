@@ -26,14 +26,6 @@
 			[new] Break out the online sources to individual controls, so the user can pick any of: "Google" (the original hard-coded image list), "Chromecast Ambient" (the new online image list that scrapes Chromecast Ambient Home Page) and "Unsplash" (Use user's API key to load random landscape pictures from Unsplash.com), and whatever additional online custom picture list they add
 			[fix] When no photos are available, show the black background with an explanation text.
 			[fix] Default black background to "yes" - the old default would be that the Kodi interface would show below the image (or if there is no image) and that was just weird. If you want that behavior - it's OK to turn "Black Background" off, but you need to want it.
-		v1.4.0 (20/11/2026)
-			[fix] update to Kodi 19 xbmcvfs.translatePath change
-			[fix] use the standard Kodi 1px hard black text shadow for the clock and picture info to improve contrast
-			[new] show the photographer name embedded in local images (EXIF Artist, IPTC By-line or XMP creator)
-			[fix] better handling of network failures for single image downloads or a complete disconnect
-			[fix] respond quickly to screensaver deactivation instead of looking stuck until the next image
-			[fix] prevent stack overflow in mode 1 with missing local picture folder
-			[new] consolidate pictures URLs: HQ mode was removed as all images are of equal quality; removed known-not-working URLs and added some more verified URLs to the offline list; added loading an online list that would hopefully make new Chromecast ambient mode pictures available over time.
 		</news>
 		<assets>
 			<icon>resources/images/icon.png</icon>
