@@ -102,9 +102,9 @@ class Kaster(xbmcgui.WindowXMLDialog):
                         ONLINE_DISABLE_RECHECK_INTERVAL):
                     self.online_checks_disabled = False
                     self.get_images()
-                if not self.images: # on start, or if sources were exhausted
+                if not self.images:  # on start, or if sources were exhausted
                     self.get_images()
-                    if not self.images: # all sources either failed or are disabled
+                    if not self.images:  # all sources either failed or are disabled
                         self._show_no_sources()
                         self._wait(NO_IMAGES_RETRY_INTERVAL)
                         if (not self._isactive or
@@ -255,7 +255,7 @@ class Kaster(xbmcgui.WindowXMLDialog):
                 for image in self.utils.get_own_pictures(kodiutils.get_setting("my-pictures-folder")):
                     self.images.append(image)
             else:
-                if not override: # do not go into recursion loop
+                if not override:  # do not go into recursion loop
                     return self.get_images(override=True)
         shuffle(self.images)
         return
@@ -444,7 +444,7 @@ def _parse_url_list(raw):
     """
     if raw is None:
         return []
-    if isinstance(raw, (list, tuple)): # shouldn't be a thing, but whatevs
+    if isinstance(raw, (list, tuple)):  # shouldn't be a thing, but whatevs
         items = [str(v).strip() for v in raw]
     elif isinstance(raw, str):
         items = [item for item in re.split(r'\s*\|\s*', raw.strip()) if item]
