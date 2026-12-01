@@ -92,7 +92,7 @@
                     <control type="toggle"/>
                 </setting>
                 <setting id="show-blackbackground" type="boolean" label="32021">
-                    <default>false</default>
+                    <default>true</default>
                     <control type="toggle"/>
                 </setting>
             </group>

@@ -131,3 +131,7 @@ msgstr ""
 msgctxt "#32028"
 msgid "Create a free app at https://unsplash.com/oauth/applications and paste its Access Key here. Used only when Unsplash is enabled."
 msgstr ""
+
+msgctxt "#32029"
+msgid "No photo sources configured"
+msgstr ""

@@ -49,6 +49,10 @@ ONLINE_CHECK_MAX_FAILURES = 10
 # chance: the network may have recovered without a Kodi restart.
 ONLINE_DISABLE_RECHECK_INTERVAL = 15 * 60
 
+# How long the "no photo sources" message stays up between attempts to load
+# images, so a transient failure can recover without restarting the screensaver.
+NO_IMAGES_RETRY_INTERVAL = 60
+
 
 class Kaster(xbmcgui.WindowXMLDialog):
 
@@ -73,6 +77,7 @@ class Kaster(xbmcgui.WindowXMLDialog):
         self.online_check_failures = 0
         self.online_checks_disabled = False
         self.online_disabled_at = 0.0
+        self.no_sources_shown = False
         self.set_property()
         self.utils = ScreenSaverUtils()
 
@@ -84,12 +89,10 @@ class Kaster(xbmcgui.WindowXMLDialog):
         self.backgroud = self.getControl(32500)
         self.metadata_line2 = self.getControl(32503)
         self.metadata_line3 = self.getControl(32504)
+        self.no_sources_label = self.getControl(32505)
 
-        # Grab images
-        self.get_images()
-
-        # Start Image display loop
-        if self.images and self.exit_monitor:
+        # Start the image display loop; it loads images on its first pass.
+        if self.exit_monitor:
             while self._isactive and not self.exit_monitor.abortRequested():
                 # Online images were disabled earlier; give them another
                 # chance after the interval, so a network blip does not need a
@@ -99,16 +102,17 @@ class Kaster(xbmcgui.WindowXMLDialog):
                         ONLINE_DISABLE_RECHECK_INTERVAL):
                     self.online_checks_disabled = False
                     self.get_images()
-                    if not self.images:
-                        continue
-                # Failed online pictures are dropped from the list, so it can
-                # become empty in the middle of a round. Reload it, or wait if
-                # there is nothing left to show.
-                if not self.images:
+                if not self.images: # on start, or if sources were exhausted
                     self.get_images()
-                    if not self.images:
-                        self.exit_monitor.waitForAbort(5)
+                    if not self.images: # all sources either failed or are disabled
+                        self._show_no_sources()
+                        self._wait(NO_IMAGES_RETRY_INTERVAL)
+                        if (not self._isactive or
+                                self.exit_monitor.abortRequested()):
+                            break
                         continue
+
+                self._hide_no_sources()
                 rand_index = randint(0, len(self.images) - 1)
 
                 # if it is an online image....
@@ -189,22 +193,11 @@ class Kaster(xbmcgui.WindowXMLDialog):
                 self.backgroud.setImage(self.images[rand_index]["url"])
                 # Pop image and wait
                 del self.images[rand_index]
-                # Sleep for the configured time in one-second slices so that a
-                # screensaver deactivation interrupts the wait promptly: the
-                # monitor's abort event only signals script abort, not
-                # screensaver deactivation.
-                wait_time = kodiutils.get_setting_as_int("wait-time-before-changing-image")
-                wait_end = time.time() + wait_time
-                while True:
-                    left = wait_end - time.time()
-                    if left <= 0 or not self._isactive or self.exit_monitor.abortRequested():
-                        break
-                    self.exit_monitor.waitForAbort(min(left, 1))
+                # Sleep for the configured time; deactivation interrupts the
+                # wait promptly.
+                self._wait(kodiutils.get_setting_as_int("wait-time-before-changing-image"))
                 if not self._isactive or self.exit_monitor.abortRequested():
                     break
-                # Check if images dict is empty, if so read the file again
-                if not self.images:
-                    self.get_images()
 
     def set_user_picture_info(self, image):
         """Show a local photo's caption and photographer on the info lines."""
@@ -221,6 +214,34 @@ class Kaster(xbmcgui.WindowXMLDialog):
                 line1 = photo_by
         self.metadata_line2.setLabel(line1)
         self.metadata_line3.setLabel(line2)
+
+    def _show_no_sources(self):
+        """Show the 'no photo sources configured' message over a black screen."""
+        if self.no_sources_shown:
+            return
+        self.no_sources_label.setLabel(kodiutils.get_string(32029))
+        self.setProperty("no-photo-sources", "true")
+        self.no_sources_shown = True
+
+    def _hide_no_sources(self):
+        """Restore the normal slideshow once images are available again."""
+        if not self.no_sources_shown:
+            return
+        self.clearProperty("no-photo-sources")
+        self.no_sources_shown = False
+
+    def _wait(self, seconds):
+        """Wait in one-second slices so deactivation is handled promptly.
+
+        The monitor's abort event only signals a script abort, not screensaver
+        deactivation, so a single long waitForAbort() could delay the exit.
+        """
+        end = time.time() + seconds
+        while self._isactive and not self.exit_monitor.abortRequested():
+            left = end - time.time()
+            if left <= 0:
+                break
+            self.exit_monitor.waitForAbort(min(left, 1))
 
     def get_images(self, override=False):
         self.online_check_failures = 0
