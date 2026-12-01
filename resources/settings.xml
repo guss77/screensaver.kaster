@@ -36,11 +36,18 @@
                     <default>false</default>
                     <control type="toggle"/>
                 </setting>
+                <!-- The API key is not masked (Kodi has no conditional masking).
+                     It is disabled (greyed out) while Unsplash is off rather than
+                     hidden, so the row can never disappear from the dialog. -->
                 <setting id="unsplash-api-key" type="string" label="32027" help="32028">
                     <default/>
-                    <control type="edit" format="string">
-                        <hidden>true</hidden>
-                    </control>
+                    <constraints>
+                        <allowempty>true</allowempty>
+                    </constraints>
+                    <dependencies>
+                        <dependency type="visible" setting="online-unsplash" operator="is">true</dependency>
+                    </dependencies>
+                    <control type="edit" format="string"/>
                 </setting>
                 <setting id="my-pictures-folder" type="path" label="32009">
                     <default/>
@@ -51,7 +58,7 @@
                     <control type="button" format="path"/>
                 </setting>
                 <!-- Additional online image lists: user specified compatible online lists are loaded -->
-                <setting id="additional-image-lists" type="list[string]" label="32022">
+                <setting id="additional-image-lists" type="list[string]" label="32022" help="32023">
                     <constraints>
                         <allowempty>true</allowempty>
                         <allownewoption>true</allownewoption>

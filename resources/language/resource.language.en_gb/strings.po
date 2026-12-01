@@ -108,6 +108,10 @@ msgctxt "#32022"
 msgid "Additional online image lists"
 msgstr ""
 
+msgctxt "#32023"
+msgid "Select the custom lists to load. To remove a list, deselect it and press OK."
+msgstr ""
+
 msgctxt "#32024"
 msgid "Google Photos"
 msgstr ""
