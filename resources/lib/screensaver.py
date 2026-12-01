@@ -24,19 +24,30 @@ from .screensaverutils import ScreenSaverUtils
 PATH = xbmcaddon.Addon().getAddonInfo("path")
 
 IMAGE_FILE = os.path.join(PATH, "resources", "images", "chromecast.json")
+CHROMECAST_AMBIENT_URL = "https://raw.githubusercontent.com/guss77/chromecast-ambient-scapper/refs/heads/main/chromecast.json"
 
-# Setting holding additional online image lists (a Kodi list[string] of URLs);
-# entries whose URL is not already present get merged into the list loaded
-# from disk. The user can add any number of URLs and remove the default one.
+# Setting holding user-supplied online image lists (a Kodi list[string] of
+# URLs); each list is merged into the image list.
 ADDITIONAL_LISTS_SETTING = "additional-image-lists"
 
-# Stop probing google images after repeated network failures, so an unreachable
-# network cannot stall the slideshow once per picture.
-GOOGLE_CHECK_MAX_FAILURES = 10
+# Online photo sources selected in settings; Unsplash is opt-in.
+GOOGLE_PHOTOS_SETTING = "online-google-photos"
+CHROMECAST_AMBIENT_SETTING = "online-chromecast-ambient"
+UNSPLASH_SETTING = "online-unsplash"
+UNSPLASH_API_KEY_SETTING = "unsplash-api-key"
 
-# How long Google stays disabled before the loop gives it another chance: the
-# network may have recovered without a Kodi restart.
-GOOGLE_DISABLE_RECHECK_INTERVAL = 15 * 60
+# Unsplash public API: random landscape photos, fetched only when enabled.
+UNSPLASH_API_URL = "https://api.unsplash.com/photos/random"
+UNSPLASH_PHOTOS_PER_REQUEST = 30
+UNSPLASH_IMAGE_WIDTH = 1920
+
+# Stop probing online images after repeated network failures, so an unreachable
+# network cannot stall the slideshow once per picture.
+ONLINE_CHECK_MAX_FAILURES = 10
+
+# How long online images stay disabled before the loop gives them another
+# chance: the network may have recovered without a Kodi restart.
+ONLINE_DISABLE_RECHECK_INTERVAL = 15 * 60
 
 
 class Kaster(xbmcgui.WindowXMLDialog):
@@ -59,9 +70,9 @@ class Kaster(xbmcgui.WindowXMLDialog):
     def __init__(self, *args, **kwargs):
         self.exit_monitor = None
         self.images = []
-        self.google_check_failures = 0
-        self.google_checks_disabled = False
-        self.google_disabled_at = 0.0
+        self.online_check_failures = 0
+        self.online_checks_disabled = False
+        self.online_disabled_at = 0.0
         self.set_property()
         self.utils = ScreenSaverUtils()
 
@@ -80,17 +91,17 @@ class Kaster(xbmcgui.WindowXMLDialog):
         # Start Image display loop
         if self.images and self.exit_monitor:
             while self._isactive and not self.exit_monitor.abortRequested():
-                # Google was disabled earlier; give it another chance after
-                # the interval, so a network blip does not need a Kodi
-                # restart to recover.
-                if (self.google_checks_disabled and
-                        time.time() - self.google_disabled_at >=
-                        GOOGLE_DISABLE_RECHECK_INTERVAL):
-                    self.google_checks_disabled = False
+                # Online images were disabled earlier; give them another
+                # chance after the interval, so a network blip does not need a
+                # Kodi restart to recover.
+                if (self.online_checks_disabled and
+                        time.time() - self.online_disabled_at >=
+                        ONLINE_DISABLE_RECHECK_INTERVAL):
+                    self.online_checks_disabled = False
                     self.get_images()
                     if not self.images:
                         continue
-                # Failed google pictures are dropped from the list, so it can
+                # Failed online pictures are dropped from the list, so it can
                 # become empty in the middle of a round. Reload it, or wait if
                 # there is nothing left to show.
                 if not self.images:
@@ -100,15 +111,15 @@ class Kaster(xbmcgui.WindowXMLDialog):
                         continue
                 rand_index = randint(0, len(self.images) - 1)
 
-                # if it is a google image....
+                # if it is an online image....
                 if "private" not in self.images[rand_index]:
-                    if self.google_check_failures < GOOGLE_CHECK_MAX_FAILURES:
+                    if self.online_check_failures < ONLINE_CHECK_MAX_FAILURES:
                         image_url = self.images[rand_index]["url"]
                         failure = None
                         try:
-                            # Follow redirects (Google image URLs often 302
-                            # to the actual image); without this the check
-                            # reports the redirect status itself.
+                            # Follow redirects (some image URLs 302 to the
+                            # actual image); without this the check reports the
+                            # redirect status itself.
                             req = requests.head(
                                 url=image_url, timeout=10, allow_redirects=True)
                         except requests.exceptions.RequestException as error:
@@ -119,7 +130,7 @@ class Kaster(xbmcgui.WindowXMLDialog):
                             # server is reachable and only asks us to slow
                             # down. Back off, keep the picture for a later
                             # attempt and do not count this as a failure.
-                            self.google_check_failures = 0
+                            self.online_check_failures = 0
                             self.exit_monitor.waitForAbort(5)
                             continue
                         if req is None or req.status_code != 200:
@@ -127,33 +138,33 @@ class Kaster(xbmcgui.WindowXMLDialog):
                             # retrying it forever, which would prevent the list
                             # from draining and the local pictures from loading.
                             del self.images[rand_index]
-                            self.google_check_failures += 1
+                            self.online_check_failures += 1
                             if failure is None:
                                 failure = "HTTP %s" % req.status_code
-                            remaining = (GOOGLE_CHECK_MAX_FAILURES -
-                                         self.google_check_failures)
+                            remaining = (ONLINE_CHECK_MAX_FAILURES -
+                                         self.online_check_failures)
                             if remaining:
                                 kodiutils.log(
-                                    "google image check failed for %s (%s); "
+                                    "online image check failed for %s (%s); "
                                     "%d strike(s) left" % (image_url, failure,
                                                            remaining),
                                     xbmc.LOGDEBUG)
                             else:
                                 kodiutils.log(
-                                    "google image check failed for %s (%s); "
-                                    "disabling google images"
+                                    "online image check failed for %s (%s); "
+                                    "disabling online images"
                                     % (image_url, failure),
                                     xbmc.LOGDEBUG)
-                            if self.google_check_failures >= GOOGLE_CHECK_MAX_FAILURES:
+                            if self.online_check_failures >= ONLINE_CHECK_MAX_FAILURES:
                                 # The network looks unreachable. Stop using
-                                # google pictures for now; the loop re-enables
-                                # them after GOOGLE_DISABLE_RECHECK_INTERVAL.
-                                self.google_checks_disabled = True
-                                self.google_disabled_at = time.time()
+                                # online pictures for now; the loop re-enables
+                                # them after ONLINE_DISABLE_RECHECK_INTERVAL.
+                                self.online_checks_disabled = True
+                                self.online_disabled_at = time.time()
                                 self.images = [image for image in self.images
                                                if "private" in image]
                             continue
-                        self.google_check_failures = 0
+                        self.online_check_failures = 0
 
                     # photo metadata
                     if "location" in list(self.images[rand_index].keys()) and "photographer" in list(self.images[rand_index].keys()):
@@ -202,7 +213,7 @@ class Kaster(xbmcgui.WindowXMLDialog):
         if "photographer" in image:
             photo_by = "%s %s" % (kodiutils.get_string(32001),
                                   image["photographer"])
-            # Use the same layout as the google photos: the credit moves to
+            # Use the same layout as the online photos: the credit moves to
             # line two when line one already holds a caption.
             if line1:
                 line2 = photo_by
@@ -212,20 +223,13 @@ class Kaster(xbmcgui.WindowXMLDialog):
         self.metadata_line3.setLabel(line2)
 
     def get_images(self, override=False):
-        self.google_check_failures = 0
-        # Read google images from json file
+        self.online_check_failures = 0
         self.images = []
-        if not self.google_checks_disabled and (kodiutils.get_setting_as_int("screensaver-mode") == 0 or kodiutils.get_setting_as_int("screensaver-mode") == 2 or override):
-            try:
-                with open(IMAGE_FILE, "r") as f:
-                    images = f.read()
-            except:
-                with open(IMAGE_FILE, "r", encoding="utf-8") as f:
-                    images = f.read()
-            self.images = json.loads(images)
-            self._merge_additional_images()
+        mode = kodiutils.get_setting_as_int("screensaver-mode")
+        if not self.online_checks_disabled and (mode == 0 or mode == 2 or override):
+            self._merge_online_images()
         # Check if we have images to append
-        if kodiutils.get_setting_as_int("screensaver-mode") == 1 or kodiutils.get_setting_as_int("screensaver-mode") == 2 and not override:
+        if mode == 1 or (mode == 2 and not override):
             if kodiutils.get_setting("my-pictures-folder") and xbmcvfs.exists(kodiutils.translate_path(kodiutils.get_setting("my-pictures-folder"))):
                 for image in self.utils.get_own_pictures(kodiutils.get_setting("my-pictures-folder")):
                     self.images.append(image)
@@ -235,46 +239,140 @@ class Kaster(xbmcgui.WindowXMLDialog):
         shuffle(self.images)
         return
 
+    def _merge_online_images(self):
+        """Merge the enabled online photo sources into the image list."""
+        if kodiutils.get_setting_as_bool(GOOGLE_PHOTOS_SETTING):
+            self._load_bundled_images()
+        if kodiutils.get_setting_as_bool(CHROMECAST_AMBIENT_SETTING):
+            self._merge_ambient_images()
+        if kodiutils.get_setting_as_bool(UNSPLASH_SETTING):
+            self._merge_unsplash_images()
+        self._merge_additional_images()
+
+    def _load_bundled_images(self):
+        """Load the bundled Google Photos image list."""
+        try:
+            with open(IMAGE_FILE, "r") as f:
+                images = f.read()
+        except:
+            with open(IMAGE_FILE, "r", encoding="utf-8") as f:
+                images = f.read()
+        self.images.extend(json.loads(images))
+
+    def _merge_ambient_images(self):
+        """Merge the Chromecast Ambient Home Page image list (scrapped by guss77)
+        into the list loaded from disk.
+        """
+        self._load_online_image_list(CHROMECAST_AMBIENT_URL)
+
     def _merge_additional_images(self):
-        """Merge additional online image lists into the list loaded from disk.
+        """Merge the user's custom online image lists into the image list.
 
         The URLs come from the `additional-image-lists` setting (as many as
-        the user wants; the known-good default can be removed). Each list
-        URL that returns a valid JSON array has its entries with a "url"
-        that is not already in the list appended to it. A list that cannot
-        be correctly loaded is skipped, as well as any invalid or duplicate
-        list entries.
+        the user wants). Each list URL that returns a valid JSON array has its
+        entries with a "url" that is not already in the list appended to it.
+        A list that cannot be correctly loaded is skipped, as well as any
+        invalid or duplicate list entries.
         """
-        existing = {e.get("url") for e in self.images if isinstance(e, dict)}
         for url in self._additional_image_list_urls():
-            try:
-                response = requests.get(url, timeout=10)
-            except requests.exceptions.RequestException as error:
-                kodiutils.log("Failed to load additional image list %s (%s: %s)"
-                    % (url, type(error).__name__, error), xbmc.LOGWARNING)
+            self._load_online_image_list(url)
+
+    def _load_online_image_list(self, url):
+        """Load a kaster compatible image list from an online source."""
+        existing = {e.get("url") for e in self.images if isinstance(e, dict)}
+        try:
+            response = requests.get(url, timeout=10)
+        except requests.exceptions.RequestException as error:
+            kodiutils.log("Failed to load online image list %s (%s: %s)"
+                % (url, type(error).__name__, error), xbmc.LOGWARNING)
+            return
+        if response.status_code != 200:
+            kodiutils.log("Failed to load online image list %s (bad response: %d %s)"
+                % (url, response.status_code, response.reason), xbmc.LOGWARNING)
+            return
+        try:
+            entries = response.json()
+        except ValueError:
+            kodiutils.log("Failed to load online image list %s (invalid JSON)"
+                % (url), xbmc.LOGWARNING)
+            return
+        if not isinstance(entries, list):
+            kodiutils.log("Failed to load online image list %s (not a JSON array)"
+                % (url), xbmc.LOGWARNING)
+            return
+        for entry in entries:
+            if not (isinstance(entry, dict) and entry.get("url") and _is_http_url(entry.get("url"))):
+                kodiutils.log("Failed to load image from %s (missing or invalid URL: %s)"
+                    % (url, entry), xbmc.LOGDEBUG)
                 continue
-            if response.status_code != 200:
-                kodiutils.log("Failed to load additional image list %s (bad response: %d %s)"
-                    % (url, response.status_code, response.reason), xbmc.LOGWARNING)
+            if entry["url"] not in existing:
+                self.images.append(entry)
+                existing.add(entry["url"])
+
+    def _merge_unsplash_images(self):
+        """Merge random landscape photos from Unsplash, if a key is configured.
+        """
+        api_key = kodiutils.get_setting(UNSPLASH_API_KEY_SETTING)
+        if not api_key:
+            kodiutils.log("Unsplash is enabled but no API key is configured",
+                          xbmc.LOGDEBUG)
+            return
+        try:
+            response = requests.get(
+                UNSPLASH_API_URL,
+                params={
+                    "count": UNSPLASH_PHOTOS_PER_REQUEST,
+                    "orientation": "landscape",
+                },
+                headers={
+                    "Accept-Version": "v1",
+                    "Authorization": "Client-ID %s" % api_key,
+                },
+                timeout=10)
+        except requests.exceptions.RequestException as error:
+            kodiutils.log("Failed to load Unsplash images (%s: %s)"
+                % (type(error).__name__, error), xbmc.LOGWARNING)
+            return
+        if response.status_code != 200:
+            kodiutils.log("Failed to load Unsplash images (bad response: %d %s)"
+                % (response.status_code, response.reason), xbmc.LOGWARNING)
+            return
+        try:
+            entries = response.json()
+        except ValueError:
+            kodiutils.log("Failed to load Unsplash images (invalid JSON)",
+                          xbmc.LOGWARNING)
+            return
+        if not isinstance(entries, list):
+            entries = [entries]
+        existing = {e.get("url") for e in self.images if isinstance(e, dict)}
+        for entry in entries:
+            if not isinstance(entry, dict):
                 continue
-            try:
-                entries = response.json()
-            except ValueError:
-                kodiutils.log("Failed to load additional image list %s (invalid JSON)"
-                    % (url), xbmc.LOGWARNING)
+            urls = entry.get("urls")
+            user = entry.get("user")
+            if not isinstance(urls, dict) or not isinstance(user, dict):
                 continue
-            if not isinstance(entries, list):
-                kodiutils.log("Failed to load additional image list %s (not a JSON array)"
-                    % (url), xbmc.LOGWARNING)
+            url = urls.get("raw")
+            if not url or not _is_http_url(url):
                 continue
-            for entry in entries:
-                if not (isinstance(entry, dict) and entry.get("url") and _is_http_url(entry.get("url"))):
-                    kodiutils.log("Failed to load additional image from %s (missing or invalid URL: %s)"
-                        % (url, entry), xbmc.LOGDEBUG)
-                    continue
-                if entry["url"] not in existing:
-                    self.images.append(entry)
-                    existing.add(entry["url"])
+            # Keep the ixid parameter and ask Unsplash's CDN for a TV-sized
+            # version of the photo instead of the full-resolution original.
+            separator = "&" if "?" in url else "?"
+            url = "%s%sw=%d&q=85&fm=jpg" % (url, separator,
+                                            UNSPLASH_IMAGE_WIDTH)
+            if url in existing:
+                continue
+            image = {
+                "url": url,
+                "photographer": "%s on Unsplash" % (user.get("name") or
+                                                    "Unknown"),
+            }
+            location = entry.get("location")
+            if isinstance(location, dict) and location.get("name"):
+                image["location"] = location["name"]
+            self.images.append(image)
+            existing.add(url)
 
     def _additional_image_list_urls(self):
         """URLs of additional online image lists from settings."""

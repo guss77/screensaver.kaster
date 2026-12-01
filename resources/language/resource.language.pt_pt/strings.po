@@ -33,16 +33,16 @@ msgid "Screensaver Mode"
 msgstr "Modo do Screensaver"
 
 msgctxt "#32004"
-msgid "Only google photos"
-msgstr "Apenas fotos da google"
+msgid "Only online photos"
+msgstr "Apenas fotos online"
 
 msgctxt "#32005"
 msgid "Only my photos"
 msgstr "Apenas as minhas fotos"
 
 msgctxt "#32006"
-msgid "Google photos + my photos"
-msgstr "Fotos google + minhas fotos"
+msgid "Online photos + my photos"
+msgstr "Fotos online + minhas fotos"
 
 msgctxt "#32007"
 msgid "Unknown"

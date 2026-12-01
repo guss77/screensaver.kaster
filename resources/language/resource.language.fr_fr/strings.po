@@ -33,16 +33,16 @@ msgid "Screensaver Mode"
 msgstr "Mode d'économiseur d'écran"
 
 msgctxt "#32004"
-msgid "Only google photos"
-msgstr "Seulement des images de Google"
+msgid "Only online photos"
+msgstr "Seulement des photos en ligne"
 
 msgctxt "#32005"
 msgid "Only my photos"
 msgstr "Seulement mes images"
 
 msgctxt "#32006"
-msgid "Google photos + my photos"
-msgstr "Images de Google + mes images"
+msgid "Online photos + my photos"
+msgstr "Photos en ligne + mes photos"
 
 msgctxt "#32007"
 msgid "Unknown"

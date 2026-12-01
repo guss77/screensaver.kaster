@@ -2,3 +2,4 @@
 .idea/
 *.pyo
 __pycache__
+*.zip

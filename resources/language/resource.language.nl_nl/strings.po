@@ -33,16 +33,16 @@ msgid "Screensaver Mode"
 msgstr "Screensavermodus"
 
 msgctxt "#32004"
-msgid "Only google photos"
-msgstr "Alleen Google foto's"
+msgid "Only online photos"
+msgstr "Alleen online foto's"
 
 msgctxt "#32005"
 msgid "Only my photos"
 msgstr "Alleen mijn foto's"
 
 msgctxt "#32006"
-msgid "Google photos + my photos"
-msgstr "Google foto's + mijn foto's"
+msgid "Online photos + my photos"
+msgstr "Online foto's + mijn foto's"
 
 msgctxt "#32007"
 msgid "Unknown"

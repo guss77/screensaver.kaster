@@ -23,6 +23,25 @@
                     </constraints>
                     <control type="list" format="string"/>
                 </setting>
+                <!-- Online photo sources, used when the screensaver mode includes online photos -->
+                <setting id="online-google-photos" type="boolean" label="32024">
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="online-chromecast-ambient" type="boolean" label="32025">
+                    <default>true</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="online-unsplash" type="boolean" label="32026">
+                    <default>false</default>
+                    <control type="toggle"/>
+                </setting>
+                <setting id="unsplash-api-key" type="string" label="32027" help="32028">
+                    <default/>
+                    <control type="edit" format="string">
+                        <hidden>true</hidden>
+                    </control>
+                </setting>
                 <setting id="my-pictures-folder" type="path" label="32009">
                     <default/>
                     <constraints>
@@ -31,10 +50,8 @@
                     </constraints>
                     <control type="button" format="path"/>
                 </setting>
-                <!-- Additional online image lists: user specified compatible online lists are are loaded -->
+                <!-- Additional online image lists: user specified compatible online lists are loaded -->
                 <setting id="additional-image-lists" type="list[string]" label="32022">
-                    <!-- a known working online list, that scrapes Chromecast ambient home page -->
-                    <default>https://raw.githubusercontent.com/guss77/chromecast-ambient-scapper/refs/heads/main/chromecast.json</default>
                     <constraints>
                         <allowempty>true</allowempty>
                         <allownewoption>true</allownewoption>
@@ -42,11 +59,6 @@
                     <control type="list" format="string">
                         <multiselect>true</multiselect>
                     </control>
-                </setting>
-                <!-- Reset the additional online image lists back to the known-good default URL -->
-                <setting id="reset-additional-image-lists" type="action" label="32023">
-                    <data>RunScript(screensaver.kaster,reset-additional-image-lists)</data>
-                    <control type="button" format="action"/>
                 </setting>
             </group>
         </category>

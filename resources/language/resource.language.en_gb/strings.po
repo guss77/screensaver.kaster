@@ -33,7 +33,7 @@ msgid "Screensaver Mode"
 msgstr ""
 
 msgctxt "#32004"
-msgid "Only google photos"
+msgid "Only online photos"
 msgstr ""
 
 msgctxt "#32005"
@@ -41,7 +41,7 @@ msgid "Only my photos"
 msgstr ""
 
 msgctxt "#32006"
-msgid "Google photos + my photos"
+msgid "Online photos + my photos"
 msgstr ""
 
 msgctxt "#32007"
@@ -108,6 +108,22 @@ msgctxt "#32022"
 msgid "Additional online image lists"
 msgstr ""
 
-msgctxt "#32023"
-msgid "Reset additional image lists to default"
+msgctxt "#32024"
+msgid "Google Photos"
+msgstr ""
+
+msgctxt "#32025"
+msgid "Chromecast Ambient"
+msgstr ""
+
+msgctxt "#32026"
+msgid "Unsplash"
+msgstr ""
+
+msgctxt "#32027"
+msgid "Unsplash API Key"
+msgstr ""
+
+msgctxt "#32028"
+msgid "Create a free app at https://unsplash.com/oauth/applications and paste its Access Key here. Used only when Unsplash is enabled."
 msgstr ""

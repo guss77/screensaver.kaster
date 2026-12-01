@@ -5,7 +5,6 @@
 		<import addon="script.module.requests" version="2.22.0"/>
 	</requires>
 	<extension point="xbmc.ui.screensaver" library="entrypoint.py" />
-	<extension point="xbmc.python.script" library="reset_additional_image_lists_action.py" />
 	<extension point="xbmc.addon.metadata">
 		<platform>all</platform>
 		<license>GPL-2.0-or-later</license>
@@ -21,8 +20,10 @@
 		<description lang="es_ES">Muestra bellas imágenes como las del protector de pantalla de chromecast. También puede mostrar sus propias fotos junto con su respectiva información.</description>
 		<description lang="nl_NL">Toon prachtige afbeeldingen afkomstig van de Chromecast screensaver. Je kunt ook je eigen foto's tonen met al hun informatie.</description>
 		<description lang="fr_FR">Affichez de jolies images provenant de l’écran de veille de Chromecast. Vous pouvez aussi afficher vos propres images avec leurs informations respectives.</description>
-		<news>v1.4.1 (29/11/2026)
+		<news>v1.4.1 (30/11/2026)
 			[feature] Support user configurable additional online picture lists
+			[feature] Optional Unsplash support (requires a user's API key)
+			[feature] Break out the online sources to individual controls, so the user can pick any of: "Google" (the original hard-coded image list), "Chromecast Ambient" (the new online image list that scrapes Chromecast Ambient Home Page) and "Unsplash" (Use user's API key to load random landscape pictures from Unsplash.com), and whatever additional online custom picture list they add
 		v1.4.0 (20/11/2026)
 			[fix] update to Kodi 19 xbmcvfs.translatePath change
 			[fix] use the standard Kodi 1px hard black text shadow for the clock and picture info to improve contrast
