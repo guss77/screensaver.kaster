@@ -104,3 +104,35 @@ msgctxt "#32021"
 msgid "Show black background"
 msgstr "Afficher un fond noir"
 
+msgctxt "#32022"
+msgid "Additional online image lists"
+msgstr "Listes d'images en ligne supplémentaires"
+
+msgctxt "#32023"
+msgid "Select the custom lists to load. To remove a list, deselect it and press OK."
+msgstr "Sélectionnez les listes personnalisées à charger. Pour supprimer une liste, désélectionnez-la et appuyez sur OK."
+
+msgctxt "#32024"
+msgid "Google Photos"
+msgstr "Google Photos"
+
+msgctxt "#32025"
+msgid "Chromecast Ambient"
+msgstr "Chromecast Ambient"
+
+msgctxt "#32026"
+msgid "Unsplash"
+msgstr "Unsplash"
+
+msgctxt "#32027"
+msgid "Unsplash API Key"
+msgstr "Clé d'API Unsplash"
+
+msgctxt "#32028"
+msgid "Create a free app at https://unsplash.com/oauth/applications and paste its Access Key here. Used only when Unsplash is enabled."
+msgstr "Créez une application gratuite sur https://unsplash.com/oauth/applications et collez-y sa clé d'accès. Utilisée uniquement lorsque Unsplash est activé."
+
+msgctxt "#32029"
+msgid "No photo sources configured"
+msgstr "Aucune source de photos configurée"
+
